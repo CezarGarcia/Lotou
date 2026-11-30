@@ -21,7 +21,9 @@ Plataforma de venda de ingressos para shows: loja, painel do produtor e portaria
 - **o ciclo do ingresso fecha:** taxa de serviço e cupons no pagamento, cancelamento com reembolso integral (o ingresso volta à venda e o uso do cupom também), show cancelado com reembolso em massa sob controle de vazão, e a portaria lendo o QR no celular e barrando a segunda entrada;
 - o produtor vê as vendas, os cupons e o relatório financeiro de cada show (com PDF por e-mail) em read models que se reconstroem do zero, sem parar, a partir do Kafka;
 - cada requisição gera um trace que atravessa os serviços, o Kafka, o banco e o Redis;
-- **a interface tem cara de show:** cada show é um cartaz de lambe-lambe com a cor do artista, a loja e a portaria usam um tema escuro e o painel do produtor um tema claro, inclusive na tela de login ([ADR 36](docs/adr/0036-visual-de-cartaz-e-design-system-da-loja.md)).
+- **a interface tem cara de show:** cada show é um cartaz de lambe-lambe com a cor do artista, a loja e a portaria usam um tema escuro e o painel do produtor um tema claro, inclusive na tela de login ([ADR 36](docs/adr/0036-visual-de-cartaz-e-design-system-da-loja.md));
+- **o ingresso abre sem internet:** a loja é um PWA, e os ingressos dos próximos shows ficam guardados no celular, com o QR, para a porta do show lotado, onde o sinal some ([ADR 37](docs/adr/0037-pwa-com-ingresso-offline.md));
+- **a portaria também funciona sem internet:** o QR é assinado com Ed25519, o leitor confere no próprio celular contra a lista do show e envia as leituras quando a rede volta, com a entrada dupla registrada e alertada ([ADR 38](docs/adr/0038-portaria-offline-com-qr-ed25519.md)).
 
 | Fase | Entrega | Estado |
 | --- | --- | --- |
@@ -217,9 +219,9 @@ O Collector faz **tail sampling**: guarda todo trace com erro ou acima de 500 ms
 
 O Grafana (http://localhost:3000, pasta **Lotou**) já vem com seis dashboards: abertura de vendas ao vivo, portaria ao vivo, negócio, RED por serviço com o SLO do checkout, mensageria (lag do Kafka, filas, DLQs, DLTs e outbox) e Redis e cache. As métricas de Postgres, Redis, MongoDB, Kafka e RabbitMQ são lidas pelo próprio Collector, sem um exporter por banco.
 
-São doze alertas, com e-mail no Mailpit (http://localhost:8025, para `plantao@lotou.test`), cada um com o link do dashboard que ajuda a investigar ([ADR 35](docs/adr/0035-slos-burn-rate-e-alertas-no-grafana.md)):
+São treze alertas, com e-mail no Mailpit (http://localhost:8025, para `plantao@lotou.test`), cada um com o link do dashboard que ajuda a investigar ([ADR 35](docs/adr/0035-slos-burn-rate-e-alertas-no-grafana.md)):
 
-- **invariantes**, consultadas direto nos bancos com um usuário só de leitura: venda além da capacidade, entrada dupla, saga presa (pedido em PENDING há mais de 15 minutos) e reembolso que falhou;
+- **invariantes**, consultadas direto nos bancos com um usuário só de leitura: venda além da capacidade, entrada dupla, entrada indevida pela portaria sem internet, saga presa (pedido em PENDING há mais de 15 minutos) e reembolso que falhou;
 - **SLOs do checkout**: 99,5% das reservas e dos pedidos sem erro 5xx e 99% deles abaixo de 1 s, em 30 dias, com alerta de burn rate em janelas múltiplas (14,4 vezes em 1 h e 5 min; 6 vezes em 6 h e 30 min), e a portaria lenta (p99 do check-in acima de 200 ms);
 - **mensageria**: consumidor atrasado em `order.events`, mensagem numa DLQ do RabbitMQ e mensagem nova numa DLT do Kafka.
 
@@ -231,11 +233,15 @@ Os alertas já pegaram um incidente de verdade durante o desenvolvimento: com o 
 
 ![Arquitetura do Lotou: navegador, gateway, sete serviços, Kafka, RabbitMQ, os bancos e a observabilidade](docs/img/arquitetura.svg)
 
+Uma compra atravessa quase tudo isso. A parte em que o comprador espera termina na reserva; o pagamento e o ingresso seguem por mensagens:
+
+![Uma compra em 23 passos: a reserva no Redis com o comprador esperando, o pedido criado na hora, a saga de pagamento e de confirmação da reserva pelo Kafka, e a geração do PDF e o e-mail pelo RabbitMQ](docs/tecnologias/img/compra.png)
+
 **Para entender cada tecnologia** (o que ela faz aqui, por que foi escolhida e onde está no código, com diagramas), veja [`docs/tecnologias/`](docs/tecnologias/): [Kafka](docs/tecnologias/kafka.md), [RabbitMQ](docs/tecnologias/rabbitmq.md), [Redis](docs/tecnologias/redis.md), [MongoDB](docs/tecnologias/mongodb.md), [Postgres](docs/tecnologias/postgres.md), [Keycloak e segurança](docs/tecnologias/keycloak-e-seguranca.md) e [observabilidade](docs/tecnologias/observabilidade.md).
 
 Todos os serviços validam o JWT com as chaves públicas do Keycloak e exportam traces, métricas e logs por OTLP para o OTel Collector, que mascara CPF e e-mail antes de repassar ao Tempo, ao Prometheus e ao Loki.
 
-Fora o caminho do usuário, os serviços se falam pelo Kafka: **fatos de domínio** (`OrderConfirmed`, `LotSoldOut`) e **comandos da saga** (`AuthorizePayment`, `ConfirmReservation`), sempre gravados num outbox na mesma transação da mudança ([ADR 1](docs/adr/0001-kafka-para-eventos-de-dominio.md), [ADR 8](docs/adr/0008-outbox-transacional.md)). Os contratos de todas as mensagens estão em JSON Schema em [`contracts/`](contracts/). A única chamada síncrona entre serviços (pontilhada) é a leitura da reserva ao criar o pedido: o comprador precisa saber na hora se ela ainda vale ([ADR 6](docs/adr/0006-reserva-sincrona-pagamento-assincrono.md)).
+Fora o caminho do usuário, os serviços se falam pelo Kafka: **fatos de domínio** (`OrderConfirmed`, `LotSoldOut`) e **comandos da saga** (`AuthorizePayment`, `ConfirmReservation`), sempre gravados num outbox na mesma transação da mudança ([ADR 1](docs/adr/0001-kafka-para-eventos-de-dominio.md), [ADR 8](docs/adr/0008-outbox-transacional.md)). Os contratos de todas as mensagens estão em JSON Schema em [`contracts/`](contracts/). A única chamada síncrona entre serviços é a leitura da reserva ao criar o pedido: o comprador precisa saber na hora se ela ainda vale ([ADR 6](docs/adr/0006-reserva-sincrona-pagamento-assincrono.md)).
 
 Durante a venda, o `redis-core` decide a reserva, e o Postgres recebe o resultado por um Redis Stream escrito no mesmo script ([ADR 26](docs/adr/0026-redis-como-fonte-da-verdade-durante-a-venda.md)). Os dois Redis têm políticas de memória opostas: o cache pode descartar chaves, o estoque não ([ADR 10](docs/adr/0010-duas-instancias-de-redis.md)). A arquitetura completa, com os nove serviços, Kafka e RabbitMQ, está em [`docs/projeto.md`](docs/projeto.md#arquitetura).
 
