@@ -82,6 +82,10 @@ Depois do pagamento, a página do pedido mostra o QR code de cada ingresso, e o 
 
 ![Pedido confirmado com o QR code do ingresso](docs/img/pedido-qr.png)
 
+No celular, a loja tem uma barra de abas embaixo, o botão de compra fica preso na tela, e os ingressos salvos abrem mesmo sem sinal:
+
+![A loja no celular: a vitrine com o cartaz do show em destaque, a página do show com o botão de escolher setor preso embaixo, o ingresso como canhoto com o QR, e os ingressos salvos abrindo sem internet](docs/img/loja-celular.png)
+
 Até 7 dias depois da compra, e com mais de 48 horas para o show, o comprador cancela o pedido inteiro e recebe tudo de volta, taxa incluída. O ingresso é cancelado na hora (a portaria passa a barrá-lo), o pagamento é estornado pela saga de reembolso, o ingresso volta à venda e chega o e-mail de reembolso.
 
 ![Pedido reembolsado](docs/img/pedido-reembolsado.png)
@@ -102,11 +106,11 @@ A aba **Financeiro** mostra o valor a receber (vendas brutas − descontos − r
 
 Entre com `portaria` / `lotou123` no celular e abra **Portaria**: escolha o show e o portão, e o leitor usa a câmera traseira (ou um leitor USB, ou o código digitado). O seed cria todo dia um show de hoje, "Ensaio Aberto", com os portões já abertos. A primeira leitura de um ingresso fica verde; a segunda, em qualquer portão, fica amarela e diz quando e por onde ele entrou; QR forjado ou ingresso cancelado ficam vermelhos.
 
-![Portaria: escolha do portão, leitor, entrada liberada e ingresso já utilizado](docs/img/portaria.png)
+![Portaria no celular: o portão A configurado para atender só a pista; sem internet, a entrada liberada no próprio celular com o selo "validado neste aparelho"; o leitor avisando que a leitura espera a rede; e, num segundo celular do mesmo portão, a entrada dupla detectada quando os dois voltam a ter internet](docs/img/portaria.png)
 
 O checkin-service tem a própria cópia dos ingressos, alimentada pelo Kafka, e continua funcionando com o order-service fora do ar ([ADR 14](docs/adr/0014-portaria-com-copia-local-dos-ingressos.md)).
 
-E a portaria funciona sem internet: ao abrir o show, o leitor baixa a lista dos ingressos e a chave pública que confere o QR. Se o servidor não responde, ele valida no próprio celular, mostra o selo "sem internet" e guarda as leituras, que sobem quando a rede volta. Cada portão pode atender só alguns setores, o que limita a entrada dupla entre aparelhos sem rede; a que acontecer mesmo assim vira um conflito com alerta no Grafana ([ADR 38](docs/adr/0038-portaria-offline-com-qr-ed25519.md)).
+E a portaria funciona sem internet, como nas telas acima: ao abrir o show, o leitor baixa a lista dos ingressos e a chave pública que confere o QR. Se o servidor não responde, ele valida no próprio celular, mostra o selo "sem internet" e guarda as leituras, que sobem quando a rede volta. Cada portão pode atender só alguns setores, o que limita a entrada dupla entre aparelhos sem rede; a que acontecer mesmo assim vira um conflito com alerta no Grafana ([ADR 38](docs/adr/0038-portaria-offline-com-qr-ed25519.md)). O passo a passo, com o caso do print repassado, está [num diagrama](docs/tecnologias/keycloak-e-seguranca.md#portaria-sem-internet).
 
 ## Abertura de vendas sob carga
 
@@ -218,6 +222,8 @@ O Collector faz **tail sampling**: guarda todo trace com erro ou acima de 500 ms
 ## Dashboards, alertas e SLO
 
 O Grafana (http://localhost:3000, pasta **Lotou**) já vem com seis dashboards: abertura de vendas ao vivo, portaria ao vivo, negócio, RED por serviço com o SLO do checkout, mensageria (lag do Kafka, filas, DLQs, DLTs e outbox) e Redis e cache. As métricas de Postgres, Redis, MongoDB, Kafka e RabbitMQ são lidas pelo próprio Collector, sem um exporter por banco.
+
+![Dashboard de mensageria no Grafana durante um teste de carga: lag zero em todos os grupos de consumidores, mensagens publicadas por tópico do Kafka subindo na abertura de vendas, nenhuma mensagem nas DLQs e DLTs e o outbox sem atraso](docs/img/grafana-mensageria.png)
 
 São treze alertas, com e-mail no Mailpit (http://localhost:8025, para `plantao@lotou.test`), cada um com o link do dashboard que ajuda a investigar ([ADR 35](docs/adr/0035-slos-burn-rate-e-alertas-no-grafana.md)):
 
