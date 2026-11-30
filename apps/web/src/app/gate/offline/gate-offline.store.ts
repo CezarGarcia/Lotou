@@ -41,9 +41,10 @@ export const SYNC_MS = 30_000;
 export const SERVER_RETRY_MS = 30_000;
 
 /**
- * Uma entrada dupla dentro desse tempo, no mesmo portão, é a mesma pessoa: a
- * leitura com internet chegou ao servidor, mas a resposta não voltou, e o
- * leitor validou de novo no aparelho.
+ * Uma entrada dupla dentro desse tempo, no mesmo portão, de uma leitura que
+ * este aparelho mandou ao servidor sem receber resposta, é a mesma pessoa: a
+ * leitura chegou lá, a resposta não voltou, e o leitor validou de novo no
+ * aparelho. Vinda de outro aparelho, é outra pessoa e sempre vira aviso.
  */
 export const SAME_ENTRY_MS = 30_000;
 
@@ -203,6 +204,7 @@ export class GateOfflineStore {
     code: string,
     gate: string,
     sectors: readonly string[],
+    afterLostResponse = false,
   ): Promise<LocalDecision | null> {
     await this.loaded;
     const stored = this.stored();
@@ -241,6 +243,7 @@ export class GateOfflineStore {
         gate,
         deviceId: this.settings.deviceId(),
         ticketId,
+        ...(afterLostResponse && { afterLostResponse: true }),
       };
       const entry: LocalEntry = { showId, ticketId, at: scan.scannedAt, gate };
       this.entries.set(ticketId, entry);
@@ -417,6 +420,7 @@ export function batches(queue: readonly PendingScan[], size = OFFLINE_BATCH_SIZE
 /** O "duplicado" é a própria leitura, que chegou ao servidor sem a resposta voltar. */
 function sameEntry(result: SyncNotice['result'], scan: PendingScan): boolean {
   return (
+    scan.afterLostResponse === true &&
     result.outcome === 'DUPLICATE' &&
     result.firstEntry !== null &&
     result.firstEntry.gate === scan.gate &&

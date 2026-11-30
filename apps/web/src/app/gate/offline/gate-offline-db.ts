@@ -20,6 +20,12 @@ export interface PendingScan extends OfflineScan {
   gate: string;
   deviceId: string;
   ticketId: string;
+  /**
+   * A leitura foi primeiro ao servidor e ficou sem resposta: ela pode ter sido
+   * gravada lá. Só nesse caso um "entrada dupla" logo em seguida é a própria
+   * leitura, e não outra pessoa com o mesmo QR.
+   */
+  afterLostResponse?: boolean;
 }
 
 /**

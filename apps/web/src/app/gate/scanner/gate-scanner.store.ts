@@ -224,7 +224,7 @@ export class GateScannerStore {
             // Pode ter chegado ao servidor: a próxima tentativa com internet sabe disso.
             this.unconfirmed.set(code, startedAt);
             this.offline.serverUnreachable();
-            void this.decideHere(code, context, error.message);
+            void this.decideHere(code, context, error.message, true);
             return;
           }
           this.checking.set(false);
@@ -262,8 +262,14 @@ export class GateScannerStore {
     code: string,
     context: ScanContext,
     failure = 'Sem conexão com o servidor.',
+    afterLostResponse = false,
   ): Promise<void> {
-    const decision = await this.offline.check(code, context.gate, context.sectors);
+    const decision = await this.offline.check(
+      code,
+      context.gate,
+      context.sectors,
+      afterLostResponse,
+    );
     this.checking.set(false);
     if (!decision) {
       this.present(connectionFailure(`${failure} Este aparelho não tem a lista do show.`));

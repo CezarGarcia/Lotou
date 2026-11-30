@@ -206,9 +206,9 @@ describe('GateOfflineStore', () => {
   });
 
   describe('envio', () => {
-    async function readOffline(ticketId = T1, gate = 'Portão A') {
+    async function readOffline(ticketId = T1, gate = 'Portão A', afterLostResponse = false) {
       const code = await keys.code(ticketId);
-      await store.check(code, gate, []);
+      await store.check(code, gate, [], afterLostResponse);
       return code;
     }
 
@@ -266,7 +266,7 @@ describe('GateOfflineStore', () => {
 
     it('a "entrada dupla" que é a própria leitura (a resposta online se perdeu) não vira aviso', async () => {
       await open();
-      await readOffline(T1, 'Portão A');
+      await readOffline(T1, 'Portão A', true);
       await vi.advanceTimersByTimeAsync(SYNC_MS);
       const [scan] = await db.pending();
       http.expectOne(OFFLINE_URL).flush({
@@ -280,6 +280,25 @@ describe('GateOfflineStore', () => {
       });
       await vi.advanceTimersByTimeAsync(0);
       expect(notices).toEqual([]);
+    });
+
+    it('o mesmo QR em outro aparelho do mesmo portão, logo em seguida, vira aviso de entrada dupla', async () => {
+      await open();
+      // Este aparelho estava sem internet desde o começo: não mandou nada ao servidor.
+      await readOffline(T1, 'Portão A');
+      await vi.advanceTimersByTimeAsync(SYNC_MS);
+      const [scan] = await db.pending();
+      http.expectOne(OFFLINE_URL).flush({
+        results: [
+          {
+            id: scan.id,
+            outcome: 'DUPLICATE',
+            firstEntry: { gate: 'Portão A', checkedInAt: '2026-12-16T23:29:56Z' },
+          },
+        ],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(notices.map((notice) => notice.result.outcome)).toEqual(['DUPLICATE']);
     });
 
     it('sem resposta, a fila fica e o leitor valida no aparelho por um tempo', async () => {
