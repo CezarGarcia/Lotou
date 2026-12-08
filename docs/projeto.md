@@ -787,6 +787,7 @@ Cada linha vira um arquivo em `docs/adr/` no formato contexto, decisão e conseq
 | 36 | Visual de cartaz de show: cada show é um cartaz tipográfico com a cor do artista; tema noite na loja e na portaria e dia no painel; Angular Material restilizado por tokens, ícones Lucide e fontes servidas pelo site | trocar o Material por outra biblioteca de componentes; fotos de banco de imagem; um tema só | o problema era o tema, não os componentes; o cartaz identifica o show sem depender de imagem; cada público usa o sistema numa situação diferente |
 | 37 | A loja é um PWA: o service worker guarda o app, e uma carteira no `localStorage` guarda os ingressos dos próximos shows; uma página pública os mostra sem internet e sem login | cache da API no service worker; app nativo ou Wallet | dado pessoal fora de cache genérico; o ingresso abre na porta do show sem sinal, sem loja de apps nem conta paga |
 | 38 | Portaria sem internet: QR assinado com Ed25519, lista do show no aparelho, leituras enviadas depois e conflitos registrados com alerta; portões divididos por setor | HMAC com a chave no aparelho; portaria só online; recusar a leitura em conflito | quem tem a chave pública não cria ingresso; a portaria não para quando o local enche; a entrada que já aconteceu fica registrada para a operação |
+| 39 | Demo pública numa VM: o mesmo Compose atrás de um Caddy com HTTPS (só as portas 80 e 443 abertas), o login em `auth.<domínio>` e o Grafana em `grafana.<domínio>` abertos para leitura; segredos gerados fora do Git | front na Vercel e backend na VM; demo estática com dados fixos; túnel; Keycloak sob `/auth` | o backend não roda em plataforma de front-end; a loja e a API continuam no mesmo domínio; a mesma imagem serve em qualquer domínio |
 
 ## Testes, carga e caos
 
@@ -1030,7 +1031,7 @@ O que ficou para depois, de propósito:
 
 ### Fase 8 (interface e vídeo)
 
-Interface concluída em 27/11/2026; falta o vídeo de apresentação.
+Interface concluída em 27/11/2026; faltam o vídeo de apresentação e subir a demo pública.
 
 - [x] Pesquisa de referências e protótipo de oito telas aprovado antes da implementação (loja no computador e no celular, mapa de cadeiras, ingresso, portaria e painel)
 - [x] Visual de cartaz de show (ADR 36): cada show é um cartaz com a cor do artista e o carimbo da data; tema noite na loja e na portaria, tema dia no painel; tokens em `styles.scss` por cima do Angular Material
@@ -1042,6 +1043,7 @@ Interface concluída em 27/11/2026; falta o vídeo de apresentação.
 - [x] Transição entre telas com a View Transitions API, e todo movimento desligado com `prefers-reduced-motion`
 - [x] A loja como PWA: instalável, com os ingressos dos próximos shows abrindo sem internet (ADR 37)
 - [x] Portaria sem internet: QR assinado com Ed25519, lista do show no aparelho, leituras enviadas depois e conflitos com alerta (ADR 38)
+- [x] Demo pública preparada para uma VM, com HTTPS e segredos gerados (`deploy/`, ADR 39); falta subir
 - [ ] Vídeo de apresentação
 
 O que ficou para depois, de propósito:
@@ -1059,7 +1061,7 @@ O que ficou para depois, de propósito:
 - [ ] LLM: API paga (melhor qualidade, custo por uso) ou modelo local via Ollama (custo zero)?
 - [x] Outbox: polling publisher com advisory lock; Debezium fica como passo seguinte se o volume crescer (ADR 8)
 - [x] Contratos: JSON Schema autocontido, com exemplos conferidos no CI (ADR 28)
-- [ ] Demo pública: só local, ou uma VPS barata para uma versão no ar?
+- [x] Demo pública: numa VM, com o Compose atrás de um Caddy (`deploy/`, ADR 39). Falta subir na VM e acrescentar o aviso de demonstração e as imagens dos shows
 - [ ] Busca com OpenSearch (autocomplete de artista) como fase extra?
 - [x] Memória: o ambiente usava cerca de 2,2 GB na fase 0 e 5,3 GB na fase 4, e sem limite a JVM do inventory chegou a 4,5 GB sob carga. Na fase 7, cada container ganhou limite de memória (o maior é o `lgtm`, com 3 GB, porque o Tempo relê o WAL na subida depois de uma carga) e as JVMs usam 60% do limite como heap: em repouso, os 20 containers somam 4,3 GB. Um perfil "lite" não foi preciso
 - [x] Login no Angular: `angular-auth-oidc-client`, com Authorization Code e PKCE (ADR 27)

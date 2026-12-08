@@ -1,10 +1,14 @@
 # Lotou: comandos do monorepo. `make` ou `make help` lista tudo.
 
 COMPOSE ?= docker compose
+# Demo pública: o Compose local mais a porta de entrada HTTPS (deploy/README.md, ADR 39).
+COMPOSE_DEMO ?= $(COMPOSE) -f compose.yaml -f deploy/compose.demo.yaml
+# Volumes de dados da demo. Os certificados do Caddy ficam de fora, para um reset não gastar o limite do Let's Encrypt.
+DEMO_VOLUMES := postgres-data mongodb-data kafka-data redis-core-data rabbitmq-data lgtm-data
 INFRA   := postgres mongodb redis-cache redis-core kafka kafka-init kafka-ui rabbitmq mailpit keycloak otel-collector lgtm
 
 .DEFAULT_GOAL := help
-.PHONY: help up infra down clean seed seed-vendas smoke e2e logs ps test load-opening load-contention load-show-page load-check \
+.PHONY: help up infra down clean demo-config demo-up demo-down demo-seed demo-reset seed seed-vendas smoke e2e logs ps test load-opening load-contention load-show-page load-check \
 	load-gate-prepare load-gate load-coupon load-consumer-lag load-render \
 	test-event-service test-api-gateway test-inventory-service test-order-service test-payment-mock test-checkin-service \
 	test-analytics-service test-notification-service test-web replay-analytics requeue-notifications
@@ -32,6 +36,29 @@ down: ## Derruba o ambiente e mantém os dados
 
 clean: ## Derruba o ambiente e apaga os dados (volumes)
 	$(COMPOSE) down --volumes --remove-orphans
+
+demo-config: ## Gera o .env e o realm da demo pública: make demo-config DOMINIO=lotou.duckdns.org
+	@test -n "$(DOMINIO)" || (echo "Informe o domínio: make demo-config DOMINIO=lotou.duckdns.org" && exit 1)
+	python3 deploy/gerar-configuracao.py $(DOMINIO)
+
+demo-up: ## Sobe a demo pública (HTTPS, só as portas 80 e 443 abertas) e espera ficar saudável
+	$(COMPOSE_DEMO) up -d --build --wait
+	@echo ""
+	@echo "  Loja ........ https://$$(grep ^APP_DOMAIN= .env | cut -d= -f2)"
+	@echo "  Grafana ..... https://grafana.$$(grep ^APP_DOMAIN= .env | cut -d= -f2)"
+
+demo-down: ## Derruba a demo e mantém os dados
+	$(COMPOSE_DEMO) down --remove-orphans
+
+demo-seed: ## Shows fictícios do dia e vendas de demonstração na demo pública (rode também por cron, uma vez por dia)
+	$(COMPOSE_DEMO) run --rm --no-deps seed
+	$(COMPOSE_DEMO) run --rm --no-deps seed node vendas.mjs
+
+demo-reset: ## Apaga os dados da demo (menos os certificados HTTPS), sobe de novo e recarrega os dados fictícios
+	$(COMPOSE_DEMO) down --remove-orphans
+	docker volume rm $(addprefix lotou_,$(DEMO_VOLUMES)) || true
+	$(MAKE) demo-up
+	$(MAKE) demo-seed
 
 seed: ## Carrega locais e shows fictícios (pode rodar mais de uma vez)
 	$(COMPOSE) run --rm --no-deps seed

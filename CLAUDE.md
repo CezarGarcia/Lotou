@@ -29,6 +29,7 @@ Na raiz (`make help` lista todos):
 - `make infra`: sobe só a infraestrutura, para rodar um serviço fora do Compose
 - `make seed`: carrega shows, locais e cupons de lançamento fictícios pela API (pode rodar mais de uma vez; cria a cada dia um show de hoje, com os portões abertos)
 - `make seed-vendas`: compras, cupons, cancelamentos e entradas na portaria de demonstração, pela API, para o painel e os dashboards não começarem vazios
+- `make demo-config DOMINIO=...`, `make demo-up`, `make demo-seed` e `make demo-reset`: a demo pública numa VM, com HTTPS (veja `deploy/README.md` e o ADR 39)
 - `make test`: roda os testes de todos os serviços
 - `make smoke`: confere o ambiente no ar: compra de ponta a ponta pela saga, cancelamento com reembolso, portaria barrando a segunda entrada e os traces no Tempo (precisa do `make seed` do dia, que cria um show de hoje)
 - `make e2e`: testes ponta a ponta com Playwright na loja no ar (compra com cupom, cadeira no mapa, cancelamento, ingresso sem internet, painel do produtor e portaria no celular, com e sem internet); precisa do `make seed` do dia. Na primeira vez, `cd e2e && npx playwright install chromium`

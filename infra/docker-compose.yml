@@ -21,8 +21,9 @@ x-otel-env: &otel-env
 
 # Validação do JWT, igual para todos os serviços. O emissor é a URL pública do
 # realm (a que aparece no token); as chaves são baixadas pela rede interna.
+# Na demo pública, KEYCLOAK_PUBLIC_URL é o endereço HTTPS do Keycloak (deploy/README.md).
 x-auth-env: &auth-env
-  AUTH_ISSUER: http://localhost:8180/realms/lotou
+  AUTH_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/lotou
   AUTH_JWKS_URI: http://keycloak:8080/realms/lotou/protocol/openid-connect/certs
   AUTH_AUDIENCE: lotou-api
   # Onde um serviço busca o token da sua conta de serviço (client credentials).
@@ -167,6 +168,8 @@ services:
       DATABASE_PASSWORD: ${ORDERS_DB_PASSWORD:-orders}
       INVENTORY_SERVICE_URL: http://inventory-service:8082
       KAFKA_BROKERS: kafka:9092
+      # Segredo da conta de serviço do order-service no Keycloak (o mesmo do realm).
+      SERVICE_CLIENT_SECRET: ${ORDER_SERVICE_CLIENT_SECRET:-order-service-dev-secret}
       # Chave privada Ed25519 que assina o QR code dos ingressos (ADR 38); a portaria
       # confere com a pública, TICKET_PUBLIC_KEY. As de desenvolvimento não servem para um ambiente real.
       TICKET_SIGNING_KEY: ${TICKET_SIGNING_KEY:-MC4CAQAwBQYDK2VwBCIEIC1xlzooL1BoE6E6a9LUogLZURUHkdtAlFUsRX3GPlKc}
@@ -612,7 +615,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       # O emissor dos tokens é sempre a URL que o navegador enxerga, mesmo
       # quando um serviço fala com o Keycloak pela rede interna do Compose.
-      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"

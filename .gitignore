@@ -1,6 +1,8 @@
 # Ambiente
 .env
 .env.local
+# Realm do Keycloak da demo pública, com os segredos do .env (deploy/gerar-configuracao.py)
+deploy/lotou-realm.demo.json
 
 # Node e Angular
 node_modules/

@@ -61,3 +61,4 @@ O que fica mais fácil, o que fica mais difícil e o que precisa ser revisto dep
 | [0036](0036-visual-de-cartaz-e-design-system-da-loja.md) | Visual de cartaz de show, com o Angular Material restilizado e dois temas | aceita |
 | [0037](0037-pwa-com-ingresso-offline.md) | A loja como PWA, com os ingressos salvos no aparelho para abrir sem internet | aceita |
 | [0038](0038-portaria-offline-com-qr-ed25519.md) | Portaria sem internet: QR assinado com Ed25519, lista no aparelho e conflitos conciliados depois | aceita |
+| [0039](0039-demo-publica-na-vm-com-caddy.md) | Demo pública numa VM, com o Compose atrás de um Caddy e o login num subdomínio | aceita |

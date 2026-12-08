@@ -1,0 +1,95 @@
+# Demo pública do Lotou (ADR 39). Soma-se ao Compose do ambiente local:
+#
+#   docker compose -f compose.yaml -f deploy/compose.demo.yaml up -d --build --wait
+#
+# (ou `make demo-up`). O que muda em relação ao ambiente local:
+#
+# - só o Caddy publica portas (80 e 443); tudo o mais fica na rede interna do Compose;
+# - o Caddy termina o HTTPS e entrega a loja, o login (auth.<domínio>) e o Grafana
+#   (grafana.<domínio>);
+# - o Keycloak enxerga o endereço público (KEYCLOAK_PUBLIC_URL) e confia nos
+#   cabeçalhos do proxy;
+# - o realm vem de deploy/lotou-realm.demo.json, gerado por gerar-configuracao.py
+#   com o domínio e os segredos deste ambiente;
+# - o Grafana deixa qualquer pessoa ver os dashboards (sem editar).
+#
+# `ports: !reset []` pede o Docker Compose 2.24 ou mais novo.
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    mem_limit: 128m
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?defina APP_DOMAIN no .env (rode deploy/gerar-configuracao.py)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados: sem esse volume, cada recriação pede um novo e estoura o limite do Let's Encrypt.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      lgtm:
+        condition: service_healthy
+
+  web:
+    ports: !reset []
+
+  api-gateway:
+    ports: !reset []
+
+  postgres:
+    ports: !reset []
+
+  mongodb:
+    ports: !reset []
+
+  kafka:
+    ports: !reset []
+
+  kafka-ui:
+    ports: !reset []
+
+  redis-cache:
+    ports: !reset []
+
+  redis-core:
+    ports: !reset []
+
+  rabbitmq:
+    ports: !reset []
+
+  mailpit:
+    ports: !reset []
+
+  otel-collector:
+    ports: !reset []
+
+  keycloak:
+    ports: !reset []
+    environment:
+      # Os cabeçalhos X-Forwarded-* do Caddy dizem ao Keycloak que o acesso é por HTTPS.
+      KC_PROXY_HEADERS: xforwarded
+    volumes:
+      - ./deploy/lotou-realm.demo.json:/opt/keycloak/data/import/lotou-realm.json:ro
+
+  lgtm:
+    ports: !reset []
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD no .env}
+      GF_SERVER_ROOT_URL: https://grafana.${APP_DOMAIN}/
+      # Quem abre o link vê os dashboards sem login; só o administrador edita.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+
+volumes:
+  caddy-data:
+  caddy-config:

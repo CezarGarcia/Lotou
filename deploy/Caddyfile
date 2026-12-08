@@ -1,0 +1,30 @@
+# Porta de entrada da demo pública (ADR 39). O Caddy pede e renova sozinho os
+# certificados do Let's Encrypt; para isso, as portas 80 e 443 da VM precisam
+# estar abertas e os três nomes abaixo apontando para ela.
+#
+# APP_DOMAIN vem do .env (por exemplo, lotou.duckdns.org).
+
+# Loja, API e painel ao vivo: o nginx da loja já encaminha /api ao gateway.
+# O Caddy repassa SSE e WebSocket sem buffer.
+{$APP_DOMAIN} {
+	reverse_proxy web:80
+}
+
+# Login. Só o que o navegador precisa chega ao Keycloak: o console de
+# administração (/admin) e o resto ficam fechados para a internet.
+auth.{$APP_DOMAIN} {
+	handle /realms/* {
+		reverse_proxy keycloak:8080
+	}
+	handle /resources/* {
+		reverse_proxy keycloak:8080
+	}
+	handle {
+		respond "Não encontrado" 404
+	}
+}
+
+# Dashboards e traces, somente leitura para visitantes.
+grafana.{$APP_DOMAIN} {
+	reverse_proxy lgtm:3000
+}
